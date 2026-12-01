@@ -11,7 +11,5 @@ services:
         generateValue: true
       - key: DEBUG
         value: "false"
-      - key: DATABASE_URL
-        sync: false
       - key: CSRF_TRUSTED_ORIGINS
         sync: false

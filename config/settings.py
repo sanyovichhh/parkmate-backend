@@ -99,20 +99,26 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/4.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME'),
-        'USER': os.getenv('DB_USER'),
-        'PASSWORD': os.getenv('DB_PASSWORD'),
-        'HOST': os.getenv('DB_HOST'),  # Or the IP address of your Postgres server
-        'PORT': os.getenv('DB_PORT'),           # Empty string uses the default port (5432)
-    }
-}
-
 database_url = os.getenv("DATABASE_URL") or os.getenv("DB_URL")
 if database_url:
-    DATABASES["default"] = dj_database_url.parse(database_url, conn_max_age=60)
+    database = dj_database_url.parse(database_url, conn_max_age=60)
+elif os.getenv("DB_NAME"):
+    database = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ["DB_NAME"],
+        "USER": os.getenv("DB_USER"),
+        "PASSWORD": os.getenv("DB_PASSWORD"),
+        "HOST": os.getenv("DB_HOST"),
+        "PORT": os.getenv("DB_PORT"),
+    }
+else:
+    database = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": os.getenv("SQLITE_PATH") or BASE_DIR / "db.sqlite3",
+    }
+
+DATABASES = {"default": database}
+
 # Password validation
 # https://docs.djangoproject.com/en/4.1/ref/settings/#auth-password-validators
 
