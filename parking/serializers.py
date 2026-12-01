@@ -10,7 +10,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'password', 'password_confirm', 'is_admin', 'date_joined')
-        read_only_fields = ('id', 'date_joined')
+        read_only_fields = ('id', 'is_admin', 'date_joined')
         extra_kwargs = {
             'email': {'required': True},
             'first_name': {'required': True},

@@ -29,7 +29,7 @@ load_dotenv(BASE_DIR / "config" / ".env")
 SECRET_KEY = os.environ.get('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'False').lower() == 'True'
+DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
 # Render sets RENDER_EXTERNAL_URL (e.g. https://your-service.onrender.com). Without a matching
 # host here, Django returns 400 Bad Request for every request when DEBUG is False.
@@ -66,9 +66,9 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "config.middleware.DisableCSRFForAPI",  # Exempt API endpoints from CSRF
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -110,7 +110,9 @@ DATABASES = {
     }
 }
 
-DATABASES["default"] = dj_database_url.parse(os.getenv('DB_URL'))
+database_url = os.getenv("DATABASE_URL") or os.getenv("DB_URL")
+if database_url:
+    DATABASES["default"] = dj_database_url.parse(database_url, conn_max_age=60)
 # Password validation
 # https://docs.djangoproject.com/en/4.1/ref/settings/#auth-password-validators
 
@@ -145,7 +147,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.1/howto/static-files/
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.1/ref/settings/#default-auto-field
@@ -161,7 +164,7 @@ AUTH_USER_MODEL = 'parking.User'
 _cors_origins = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
 if _cors_origins:
     CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors_origins.split(",") if o.strip()]
-else:
+elif DEBUG:
     CORS_ALLOWED_ORIGINS = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
@@ -170,27 +173,21 @@ else:
         "http://localhost:8080",
         "http://127.0.0.1:8080",
     ]
+else:
+    CORS_ALLOWED_ORIGINS = []
 
 # Required for session cookies / credentials from the SPA
 CORS_ALLOW_CREDENTIALS = True
 
-# Cross-origin session auth (SPA on e.g. Vercel, API on Render): default SameSite=Lax
-# does not send session cookies on cross-site XHR/fetch. Browsers require SameSite=None
-# and Secure for third-party cookie context.
-if DEBUG:
-    SESSION_COOKIE_SECURE = False
-    SESSION_COOKIE_SAMESITE = "Lax"
-    CSRF_COOKIE_SECURE = False
-    CSRF_COOKIE_SAMESITE = "Lax"
-else:
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+if _RENDER_EXTERNAL_URL:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SESSION_COOKIE_SECURE = True
-    SESSION_COOKIE_SAMESITE = "None"
-    CSRF_COOKIE_SECURE = True
-    CSRF_COOKIE_SAMESITE = "None"
 
 # Match browser origins that send cookies (session auth from frontend)
-CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    CORS_ALLOWED_ORIGINS + _split_hosts(os.getenv("CSRF_TRUSTED_ORIGINS", ""))
+))
 if _RENDER_EXTERNAL_URL:
     _render_origin = urlparse(_RENDER_EXTERNAL_URL)
     _origin = f"{_render_origin.scheme}://{_render_origin.netloc}"
@@ -200,12 +197,11 @@ if _RENDER_EXTERNAL_URL:
 # REST Framework settings
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
+        'config.authentication.CSRFSessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
-    # Disable CSRF for API endpoints (handled by SessionAuthentication)
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
     ],

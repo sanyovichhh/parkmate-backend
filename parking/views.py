@@ -1,6 +1,10 @@
 from datetime import datetime
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework import status, permissions
@@ -42,6 +46,12 @@ def parse_at_query_param(request):
 
 
 # Authentication endpoints
+
+
+@require_GET
+@never_cache
+def csrf_token(request):
+    return JsonResponse({"csrfToken": get_token(request)})
 
 
 @api_view(['POST'])
